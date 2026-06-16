@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apex 战绩查询 · 传家宝追踪</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Noto+Sans+SC:wght@400;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #060608;
+    --void: #0c0c10;
+    --panel: #12121a;
+    --panel2: #181822;
+    --edge: #222230;
+    --edge2: #2a2a3a;
+    --gold: #c8a951;
+    --gold-bright: #e0c060;
+    --gold-dim: #8a7030;
+    --cyan: #00d4ff;
+    --cyan-dim: #0088aa;
+    --ember: #ff6b35;
+    --text: #d4d4dc;
+    --muted: #787890;
+    --white: #f0f0f8;
+  }
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'Noto Sans SC', system-ui, sans-serif;
+    background: var(--ink);
+    color: var(--text);
+    min-height: 100vh;
+    background-image:
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    background-size: 256px 256px;
+  }
+
+  .app { max-width: 1060px; margin: 0 auto; padding: 32px 24px 48px; }
+
+  /* ── Header ── */
+  .app-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 0 32px; flex-wrap: wrap; gap: 16px;
+  }
+  .logo-block { display: flex; align-items: center; gap: 14px; }
+  .logo-mark {
+    width: 42px; height: 42px; background: linear-gradient(135deg, var(--gold) 0%, var(--ember) 100%);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .logo-mark::after { content: 'A'; font-family: 'Orbitron', monospace; font-weight: 900; font-size: 1.2em; color: var(--ink); }
+  .logo-text { font-family: 'Orbitron', monospace; font-weight: 700; font-size: 1.3em; letter-spacing: 2px; color: var(--white); }
+  .logo-text span { color: var(--gold); }
+  .header-line {
+    flex: 1; height: 1px; min-width: 60px;
+    background: linear-gradient(90deg, var(--edge) 0%, var(--gold-dim) 50%, transparent 100%);
+  }
+
+  /* ── Toast ── */
+  .toast {
+    padding: 12px 18px; border-radius: 4px; font-size: 0.88em; margin-bottom: 20px;
+    display: none; align-items: center; gap: 10px; font-family: 'Share Tech Mono', monospace;
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  }
+  .toast.error { display: flex; background: rgba(255,107,53,0.08); color: var(--ember); border: 1px solid rgba(255,107,53,0.2); }
+  .toast.info { display: flex; background: rgba(0,212,255,0.06); color: var(--cyan); border: 1px solid rgba(0,212,255,0.15); }
+  .toast.success { display: flex; background: rgba(200,169,81,0.06); color: var(--gold-bright); border: 1px solid rgba(200,169,81,0.15); }
+  .toast a { color: var(--cyan); }
+
+  /* ── Search ── */
+  .search-card {
+    background: var(--panel); border: 1px solid var(--edge);
+    position: relative; margin-bottom: 32px;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  }
+  .search-card::before {
+    content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 1px;
+    background: linear-gradient(90deg, transparent 0%, var(--gold-dim) 20%, var(--cyan-dim) 80%, transparent 100%);
+    opacity: 0.6;
+  }
+  .search-inner { padding: 36px 32px; }
+  .search-label {
+    font-family: 'Share Tech Mono', monospace; font-size: 0.78em;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 20px;
+  }
+  .search-label em { color: var(--gold); font-style: normal; }
+  .search-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 8px; }
+  .field label {
+    font-family: 'Share Tech Mono', monospace; font-size: 0.7em; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 1.5px;
+  }
+  .field input, .field select {
+    background: var(--void); border: 1px solid var(--edge); color: var(--white);
+    padding: 14px 18px; font-size: 0.95em; outline: none; transition: all 0.3s;
+    font-family: 'Share Tech Mono', monospace;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+  .field input { min-width: 240px; }
+  .field select { min-width: 170px; }
+  .field select option { background: var(--panel2); color: var(--text); }
+  .field input:focus, .field select:focus { border-color: var(--gold); box-shadow: 0 0 24px rgba(200,169,81,0.08); }
+  .field input::placeholder { color: #3a3a4a; }
+
+  .btn {
+    padding: 14px 32px; border: none; cursor: pointer; font-weight: 600; font-size: 0.9em;
+    transition: all 0.3s; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+    font-family: 'Share Tech Mono', monospace; letter-spacing: 1px; text-transform: uppercase;
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  }
+  .btn-search { background: linear-gradient(135deg, var(--gold) 0%, #b89530 100%); color: var(--ink); }
+  .btn-search:hover { background: linear-gradient(135deg, var(--gold-bright) 0%, var(--gold) 100%); box-shadow: 0 8px 32px rgba(200,169,81,0.25); transform: translateY(-1px); }
+  .btn-search:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-sm { padding: 9px 20px; font-size: 0.78em; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  .btn-outline { background: transparent; border: 1px solid var(--edge); color: var(--text); }
+  .btn-outline:hover { border-color: var(--muted); background: rgba(255,255,255,0.02); }
+  .btn-gold { background: linear-gradient(135deg, #7a5c10, var(--gold)); color: var(--ink); }
+  .btn-gold:hover { box-shadow: 0 4px 20px rgba(200,169,81,0.3); transform: translateY(-1px); }
+
+  /* ── Profile ── */
+  .profile-card {
+    background: var(--panel); border: 1px solid var(--edge);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+    display: none; align-items: center; gap: 22px; flex-wrap: wrap;
+    padding: 28px 32px; margin-bottom: 24px;
+    position: relative; overflow: hidden;
+  }
+  .profile-card::after {
+    content: ''; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px;
+    background: radial-gradient(circle, rgba(200,169,81,0.04) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .profile-card.show { display: flex; }
+  .avatar-ring {
+    width: 88px; height: 88px; border-radius: 2px; flex-shrink: 0;
+    background: var(--void); border: 2px solid var(--edge);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+    position: relative;
+  }
+  .avatar-ring img { width: 100%; height: 100%; object-fit: cover; }
+  .profile-info { flex: 1; min-width: 200px; z-index: 1; }
+  .profile-info .name { font-family: 'Orbitron', monospace; font-weight: 700; font-size: 1.6em; color: var(--white); letter-spacing: 1px; }
+  .profile-info .meta { font-family: 'Share Tech Mono', monospace; font-size: 0.82em; color: var(--muted); margin-top: 4px; }
+  .rank-section {
+    display: flex; align-items: center; gap: 12px; margin-top: 8px; flex-wrap: wrap;
+  }
+  .rank-img { width: 48px; height: 48px; }
+  .rank-img img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(200,169,81,0.3)); }
+  .rank-name { font-weight: 700; color: var(--white); font-size: 1em; }
+  .rank-rp { color: var(--muted); font-family: 'Share Tech Mono', monospace; font-size: 0.85em; }
+  .cache-dot {
+    display: inline-block; width: 8px; height: 8px; margin-right: 6px;
+  }
+  .cache-dot.fresh { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .cache-dot.cached { background: var(--gold); box-shadow: 0 0 8px var(--gold-dim); }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex; gap: 0; margin-bottom: 28px;
+    border-bottom: 1px solid var(--edge);
+  }
+  .tab {
+    padding: 12px 24px; text-align: center; cursor: pointer; font-weight: 500;
+    font-size: 0.88em; color: var(--muted); transition: all 0.25s;
+    border: none; background: none; border-bottom: 2px solid transparent;
+    font-family: 'Share Tech Mono', monospace; letter-spacing: 0.5px;
+    margin-bottom: -1px;
+  }
+  .tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+  .tab:hover:not(.active) { color: #aaa; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; animation: fadeSlide 0.35s ease; }
+  @keyframes fadeSlide { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+  /* ── Stats Grid ── */
+  .section-title {
+    font-family: 'Share Tech Mono', monospace; font-size: 0.8em; font-weight: 500;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 2px;
+    margin-bottom: 18px; display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--edge); }
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 14px; margin-bottom: 28px; }
+  .stat-card {
+    background: var(--panel); border: 1px solid var(--edge);
+    padding: 22px 18px; text-align: center; transition: all 0.3s; position: relative; overflow: hidden;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+  .stat-card:hover { border-color: var(--edge2); transform: translateY(-2px); }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.04), transparent);
+  }
+  .stat-card .value { font-family: 'Share Tech Mono', monospace; font-size: 2em; font-weight: 400; color: var(--white); line-height: 1; }
+  .stat-card .lbl { color: var(--muted); font-size: 0.72em; margin-top: 8px; text-transform: uppercase; letter-spacing: 1.5px; font-family: 'Share Tech Mono', monospace; }
+  .stat-card.accent .value { color: var(--gold); }
+  .stat-card.cyan .value { color: var(--cyan); }
+  .stat-card.ember .value { color: var(--ember); }
+
+  /* ── Legends Grid ── */
+  .legend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-bottom: 28px; }
+  .legend-card {
+    background: var(--panel); border: 1px solid var(--edge);
+    padding: 16px 18px; display: flex; align-items: center; gap: 14px;
+    transition: all 0.3s;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+  .legend-card:hover { border-color: var(--edge2); transform: translateY(-1px); }
+  .legend-icon {
+    width: 44px; height: 44px; flex-shrink: 0; background: var(--void);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+  .legend-icon img { width: 100%; height: 100%; object-fit: cover; }
+  .legend-info { flex: 1; min-width: 0; }
+  .legend-info .lname { font-weight: 600; font-size: 0.92em; color: var(--white); }
+  .legend-info .lstats { font-family: 'Share Tech Mono', monospace; font-size: 0.78em; color: var(--muted); margin-top: 4px; }
+  .legend-stats-right { text-align: right; }
+  .legend-stats-right .lkills { font-family: 'Share Tech Mono', monospace; font-size: 1.3em; color: var(--white); font-weight: 600; }
+
+  /* ── Heirloom ── */
+  .heirloom-card {
+    background: var(--panel); border: 1px solid var(--edge);
+    padding: 32px; margin-bottom: 24px;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+    position: relative; overflow: hidden;
+  }
+  .heirloom-card::after {
+    content: ''; position: absolute; right: -60px; bottom: -60px; width: 240px; height: 240px;
+    background: radial-gradient(circle, rgba(200,169,81,0.05) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .heirloom-layout { display: flex; gap: 36px; flex-wrap: wrap; align-items: center; position: relative; z-index: 1; }
+  .ring-container { position: relative; width: 190px; height: 190px; flex-shrink: 0; }
+  .ring-container svg { transform: rotate(-90deg); }
+  .ring-track { fill: none; stroke: var(--edge); stroke-width: 8; }
+  .ring-progress {
+    fill: none; stroke: url(#hGrad); stroke-width: 8; stroke-linecap: round;
+    transition: stroke-dashoffset 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    filter: drop-shadow(0 0 8px rgba(200,169,81,0.4));
+  }
+  .ring-inner {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+  .ring-inner .count { font-family: 'Orbitron', monospace; font-size: 2.6em; font-weight: 900; color: var(--white); line-height: 1; }
+  .ring-inner .sub { font-family: 'Share Tech Mono', monospace; font-size: 0.75em; color: var(--muted); margin-top: 4px; }
+  .heirloom-info { flex: 1; min-width: 220px; }
+  .heirloom-info .info-line {
+    display: flex; justify-content: space-between; padding: 12px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 0.9em;
+  }
+  .info-line:last-child { border: none; }
+  .info-line .ik { color: var(--muted); font-family: 'Share Tech Mono', monospace; font-size: 0.78em; text-transform: uppercase; letter-spacing: 1px; }
+  .info-line .iv { color: var(--white); font-weight: 600; font-family: 'Share Tech Mono', monospace; }
+  .heirloom-actions { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .heirloom-actions input {
+    width: 102px; background: var(--void); border: 1px solid var(--edge); color: #fff;
+    padding: 10px 14px; font-family: 'Share Tech Mono', monospace; font-size: 0.85em; outline: none;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+  .heirloom-actions input:focus { border-color: var(--gold); }
+  .heirloom-note {
+    margin-top: 16px; font-size: 0.8em; color: var(--muted); padding: 12px 16px;
+    background: rgba(255,255,255,0.015); border-left: 2px solid var(--edge);
+  }
+
+  /* ── Empty State ── */
+  .empty {
+    text-align: center; padding: 80px 24px; color: var(--muted);
+  }
+  .empty .icon { font-size: 3.5em; margin-bottom: 20px; opacity: 0.6; }
+  .empty p { font-size: 0.95em; line-height: 1.7; }
+  .empty .sample { color: var(--cyan); cursor: pointer; transition: color 0.2s; }
+  .empty .sample:hover { color: var(--cyan-dim); }
+
+  /* ── Spinner ── */
+  .spinner {
+    display: inline-block; width: 18px; height: 18px; border: 2px solid rgba(0,0,0,0.3);
+    border-top-color: var(--ink); border-radius: 50%; animation: spin 0.6s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Footer ── */
+  .site-footer {
+    text-align: center; padding: 40px 0 16px; font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72em; color: #2a2a38; letter-spacing: 1px;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 640px) {
+    .search-row { flex-direction: column; }
+    .field input, .field select { min-width: 100%; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .heirloom-layout { flex-direction: column; align-items: center; text-align: center; }
+    .legend-grid { grid-template-columns: 1fr; }
+    .profile-card { justify-content: center; text-align: center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Header -->
+  <div class="app-header">
+    <div class="logo-block">
+      <div class="logo-mark"></div>
+      <div class="logo-text"><span>APEX</span> TRACKER</div>
+    </div>
+    <div class="header-line"></div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Search -->
+  <div class="search-card">
+    <div class="search-inner" id="search-card">
+      <div class="search-label">// <em>LOOKUP</em> PLAYER STATS</div>
+      <div class="search-row">
+        <div class="field" style="flex:3;min-width:200px;">
+          <label>Player ID</label>
+          <input type="text" id="s-user" placeholder="> enter gamertag..." autocomplete="off" autofocus>
+        </div>
+        <div class="field" style="flex:1;min-width:140px;">
+          <label>Platform</label>
+          <select id="s-plat">
+            <option value="origin">PC / Steam / EA</option>
+            <option value="xbl">Xbox Live</option>
+            <option value="psn">PlayStation</option>
+          </select>
+        </div>
+        <div class="field" style="align-self:flex-end;">
+          <button class="btn btn-search" id="s-btn" onclick="doSearch()">Execute</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Empty State -->
+  <div id="empty-state">
+    <div class="empty">
+      <div class="icon">◈</div>
+      <p>输入玩家 ID 开始查询</p>
+      <p style="font-size:0.88em;margin-top:4px;">PC · Xbox · PlayStation 全平台支持</p>
+      <p style="font-size:0.8em;margin-top:14px;">
+        试试查询 <span class="sample" onclick="quickSearch('ImperialHal','origin')">ImperialHal</span>
+      </p>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div id="results" style="display:none;">
+
+    <!-- Profile -->
+    <div class="profile-card" id="profile-card">
+      <div class="avatar-ring" id="p-avatar">◈</div>
+      <div class="profile-info">
+        <div class="name" id="p-name">—</div>
+        <div class="meta" id="p-meta">—</div>
+        <div class="rank-section" id="p-rank"></div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab active" data-tab="tab-overview">Overview</button>
+      <button class="tab" data-tab="tab-legends">Legends</button>
+      <button class="tab" data-tab="tab-status">Status</button>
+      <button class="tab" data-tab="tab-heirloom">Heirloom</button>
+    </div>
+
+    <!-- Overview -->
+    <div class="tab-panel active" id="tab-overview">
+      <div class="section-title">
+        <span id="cache-indicator"></span>
+        Career Stats
+      </div>
+      <div class="stats-grid" id="overview-stats"></div>
+    </div>
+
+    <!-- Legends -->
+    <div class="tab-panel" id="tab-legends">
+      <div class="section-title">Legend Breakdown</div>
+      <div class="legend-grid" id="legends-grid"></div>
+    </div>
+
+    <!-- Status -->
+    <div class="tab-panel" id="tab-status">
+      <div class="section-title">Real-Time Status</div>
+      <div class="stats-grid" id="status-stats"></div>
+    </div>
+
+    <!-- Heirloom -->
+    <div class="tab-panel" id="tab-heirloom">
+      <div class="heirloom-card">
+        <div class="section-title">Heirloom Progress</div>
+        <div class="heirloom-layout">
+          <div class="ring-container">
+            <svg width="190" height="190" viewBox="0 0 190 190">
+              <defs>
+                <linearGradient id="hGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" style="stop-color:#c8a951"/>
+                  <stop offset="50%" style="stop-color:#e0c060"/>
+                  <stop offset="100%" style="stop-color:#ff6b35"/>
+                </linearGradient>
+              </defs>
+              <circle class="ring-track" cx="95" cy="95" r="80"/>
+              <circle class="ring-progress" id="h-ring" cx="95" cy="95" r="80"
+                stroke-dasharray="502.65" stroke-dashoffset="502.65"/>
+            </svg>
+            <div class="ring-inner">
+              <span class="count" id="h-count">0</span>
+              <span class="sub">of 500 packs</span>
+            </div>
+          </div>
+          <div class="heirloom-info">
+            <div class="info-line"><span class="ik">Player</span><span class="iv" id="h-user">—</span></div>
+            <div class="info-line"><span class="ik">Packs Opened</span><span class="iv" id="h-opened">0</span></div>
+            <div class="info-line"><span class="ik">Until Pity</span><span class="iv" id="h-remain">500</span></div>
+            <div class="info-line"><span class="ik">Progress</span><span class="iv" id="h-pct" style="color:var(--gold);">0%</span></div>
+            <div class="heirloom-actions">
+              <button class="btn btn-gold btn-sm" onclick="addPack(1)">+1 Pack</button>
+              <button class="btn btn-gold btn-sm" onclick="addPack(10)">+10 Packs</button>
+              <input type="number" id="h-custom" placeholder="Custom" min="1">
+              <button class="btn btn-sm btn-outline" onclick="addPackCustom()">Add</button>
+            </div>
+            <div class="heirloom-note">
+              EA does not expose pack counts via API. Track manually. Pity timer: 500 packs guaranteed.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="site-footer">DATA VIA APEX LEGENDS STATUS API · LOCAL STORAGE</div>
+</div>
+
+<script>
+const _ = (id) => document.getElementById(id);
+let currentUser = '', currentPlatform = '';
+
+function toast(msg, type) { const e = _('toast'); e.innerHTML=msg; e.className='toast '+type; if(type!=='error') setTimeout(()=>{e.className='toast'},5000); }
+
+function quickSearch(n,p) { _('s-user').value=n; _('s-plat').value=p; doSearch(); }
+
+async function doSearch(source) {
+  const user = _('s-user').value.trim(), plat = _('s-plat').value;
+  if(!user) return toast('请输入玩家 ID','error');
+  const btn = _('s-btn'); btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Searching...';
+  _('toast').className='toast';
+
+  try {
+    const apiPath = source === 'trn' ? '/api/trn/' : '/api/stats/';
+    const resp = await fetch(`${apiPath}${plat}/${encodeURIComponent(user)}`);
+
+    if (resp.status === 404 && source !== 'trn') {
+      // Auto-fallback to TRN
+      toast('Primary source miss, auto-switching…', 'info');
+      return doSearch('trn');
+    }
+    if(!resp.ok) { const b=await resp.json().catch(()=>({})); throw new Error(b.message||b.error||`HTTP ${resp.status}`); }
+    const data = await resp.json();
+    currentUser=user; currentPlatform=plat;
+    renderAll(data, user, plat);
+    _('results').style.display='block'; _('empty-state').style.display='none';
+    window.scrollTo({top:_('search-card').offsetTop-20,behavior:'smooth'});
+  } catch(e) { toast(e.message,'error'); }
+  finally { btn.disabled=false; btn.innerHTML='Execute'; }
+}
+_('s-user').addEventListener('keydown', e => { if(e.key==='Enter') doSearch(); });
+
+// ── Stat Helpers ──
+function getTotalStat(total, ...keys) {
+  for (const k of keys) { const s = total[k]; if (s && s.value !== undefined) { const v = Number(s.value); if (!isNaN(v)) return v; } }
+  return 0;
+}
+function sumLegendStat(legends, ...keys) {
+  let sum = 0; const all = legends.all || {};
+  for (const [, obj] of Object.entries(all)) {
+    const data = obj.data || [];
+    for (const d of data) { if (keys.includes(d.key || '')) { sum += Number(d.value) || 0; } }
+  }
+  return sum;
+}
+function fmt(n) { return n >= 1000 ? n.toLocaleString() : String(n); }
+function statCard(cls, val, label) { return `<div class="stat-card ${cls}"><div class="value">${val}</div><div class="lbl">${label}</div></div>`; }
+
+// ── Render All ──
+function renderAll(data, user, plat) {
+  const g = data.global || {};
+  const t = data.total || {};
+  const rt = data.realtime || {};
+  const legends = data.legends || {};
+
+  // Profile
+  const card = _('profile-card'); card.classList.add('show');
+  const av = g.avatar || '';
+  _('p-avatar').innerHTML = av ? `<img src="${av}" onerror="this.textContent='◈'">` : '◈';
+  _('p-name').textContent = g.name || user;
+  const platNames = { origin:'PC · Steam/EA', xbl:'Xbox Live', psn:'PlayStation Network' };
+  _('p-meta').innerHTML = `${platNames[plat]||plat} · Lv.${g.level||'?'}${g.uid ? ' · UID: '+g.uid : ''}`;
+
+  const rank = g.rank || {};
+  const rankName = rank.rankName || '';
+  const rankScore = rank.rankScore || 0;
+  const rankImg = rank.rankImg || '';
+  const rp = rankScore ? (rankScore.toLocaleString()+' RP') : '';
+  _('p-rank').innerHTML = rankName
+    ? `${rankImg?'<span class="rank-img"><img src="'+rankImg+'" alt="rank"></span>':''}<span class="rank-name">${rankName}</span><span class="rank-rp">${rp}</span>`
+    : '<span class="rank-rp">No ranked data</span>';
+
+  _('cache-indicator').innerHTML = '<span class="cache-dot fresh"></span>Live';
+
+  // Overview
+  const totalKills = getTotalStat(t, 'kills');
+  const totalDamage = sumLegendStat(legends, 'damage', 'specialEvent_damage');
+  const totalWins = sumLegendStat(legends, 'wins', 'wins_season_1', 'wins_season_2', 'wins_season_3',
+    'wins_season_4','wins_season_5','wins_season_6','wins_season_7','wins_season_8',
+    'wins_season_9','wins_season_10','wins_season_11','wins_season_12','wins_season_13',
+    'wins_season_14','wins_season_15','wins_season_16','wins_season_17','wins_season_18',
+    'wins_season_19','wins_season_20','wins_season_21','wins_season_22','wins_season_23',
+    'specialEvent_wins');
+  const kdVal = getTotalStat(t, 'kd');
+  const headshots = sumLegendStat(legends, 'headshots');
+  const revives = sumLegendStat(legends, 'revives');
+  const top3 = getTotalStat(t, 'top_3');
+  const top5 = getTotalStat(t, 'top_5');
+  const killLeader = getTotalStat(t, 'kills_as_kill_leader');
+  const seasonKills = getTotalStat(t, 'kills_season_1','kills_season_2','kills_season_3',
+    'kills_season_4','kills_season_5','kills_season_6','kills_season_7','kills_season_8',
+    'kills_season_9','kills_season_10','kills_season_11','kills_season_12','kills_season_13',
+    'kills_season_14','kills_season_15','kills_season_16','kills_season_17','kills_season_18',
+    'kills_season_19','kills_season_20','kills_season_21','kills_season_22','kills_season_23');
+  const seasonDamage = getTotalStat(t, 'damage_season_1','damage_season_2');
+
+  const items = [];
+  if (totalKills > 0) items.push(statCard('ember', fmt(totalKills), 'Total Kills'));
+  if (totalDamage > 0) items.push(statCard('', fmt(totalDamage), 'Total Damage'));
+  if (kdVal > 0) items.push(statCard('cyan', kdVal.toFixed(2), 'K/D Ratio'));
+  else if (totalKills > 0) items.push(statCard('cyan', '—', 'K/D Ratio'));
+  if (totalWins > 0) items.push(statCard('accent', fmt(totalWins), 'Total Wins'));
+  if (top5 > 0) items.push(statCard('accent', fmt(top5), 'Top 5'));
+  if (top3 > 0) items.push(statCard('accent', fmt(top3), 'Top 3'));
+  if (seasonKills > 0) items.push(statCard('', fmt(seasonKills), 'Season Kills'));
+  if (seasonDamage > 0) items.push(statCard('', fmt(seasonDamage), 'Season Damage'));
+  if (killLeader > 0) items.push(statCard('ember', fmt(killLeader), 'Kill Leader'));
+  if (headshots > 0) items.push(statCard('', fmt(headshots), 'Headshots'));
+  if (revives > 0) items.push(statCard('cyan', fmt(revives), 'Revives'));
+  if (rankScore > 0) items.push(statCard('accent', fmt(rankScore), 'Rank Score'));
+
+  _('overview-stats').innerHTML = items.join('') || '<div class="empty"><p>No career data available</p></div>';
+
+  // Legends
+  const all = legends.all || {};
+  const list = Object.entries(all).map(([name, obj]) => {
+    const dataArr = obj.data || [];
+    const kills = dataArr.reduce((s, d) => s + ((d.key||'').includes('kills') ? (Number(d.value)||0) : 0), 0);
+    const damage = dataArr.reduce((s, d) => s + ((d.key||'').includes('damage') ? (Number(d.value)||0) : 0), 0);
+    const wins = dataArr.reduce((s, d) => s + ((d.key||'').includes('wins') ? (Number(d.value)||0) : 0), 0);
+    const icon = (obj.ImgAssets || {}).icon || '';
+    return { name, kills, damage, wins, icon };
+  }).filter(x => x.kills > 0 || x.wins > 0).sort((a, b) => b.kills - a.kills);
+  _('legends-grid').innerHTML = list.length
+    ? list.map(l => `<div class="legend-card">
+        <div class="legend-icon">${l.icon ? `<img src="${l.icon}" alt="${l.name}">` : '◈'}</div>
+        <div class="legend-info"><div class="lname">${l.name}</div><div class="lstats">${l.damage>0?'DMG '+fmt(l.damage)+' · ':''}${l.wins>0?'Wins '+l.wins:''}</div></div>
+        <div class="legend-stats-right"><div class="lkills">${fmt(l.kills)}</div><div style="font-size:0.7em;color:var(--muted);">KILLS</div></div>
+      </div>`).join('')
+    : '<div class="empty"><p>No legend data available</p></div>';
+
+  // Real-time
+  const currentState = rt.currentState || rt.currentStateAsText || 'offline';
+  const stateMap = { offline:'Offline', online:'Online', inMatch:'In Match', inLobby:'In Lobby', open:'Online' };
+  const inMatch = currentState==='inMatch';
+  const stItems = [
+    `<div class="stat-card ${inMatch?'ember':'cyan'}"><div class="value">${stateMap[currentState]||currentState}</div><div class="lbl">Current Status</div></div>`,
+  ];
+  if(rt.currentStateAsText) stItems.push(`<div class="stat-card"><div class="value">${rt.currentStateAsText}</div><div class="lbl">Detail</div></div>`);
+  if(legends.selected){
+    const sel = Object.entries(legends.selected)[0];
+    if(sel) stItems.push(`<div class="stat-card accent"><div class="value">${sel[0]}</div><div class="lbl">Selected Legend</div></div>`);
+  }
+  _('status-stats').innerHTML = stItems.join('');
+
+  // Heirloom
+  renderHeirloom(user);
+
+  // Reset tabs
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelector('[data-tab="tab-overview"]').classList.add('active');
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  _('tab-overview').classList.add('active');
+}
+
+// ── Heirloom ──
+function hKey(n) { return 'apex-hl-'+n.toLowerCase(); }
+function hGet(n) { return parseInt(localStorage.getItem(hKey(n)))||0; }
+function hSet(n,v) { localStorage.setItem(hKey(n),Math.max(0,v)); }
+function renderHeirloom(user) {
+  const c = hGet(user), rem = Math.max(0,500-c), pct = Math.min(100,(c/500)*100);
+  _('h-count').textContent=c; _('h-user').textContent=user; _('h-opened').textContent=c;
+  _('h-remain').textContent=rem; _('h-pct').textContent=pct.toFixed(1)+'%';
+  _('h-ring').setAttribute('stroke-dashoffset',502.65-(502.65*pct/100));
+}
+function addPack(n) { if(!currentUser)return; hSet(currentUser,hGet(currentUser)+n); renderHeirloom(currentUser); }
+function addPackCustom() { const n=parseInt(_('h-custom').value); if(n>0){addPack(n);_('h-custom').value='';} }
+
+// ── Tabs ──
+document.querySelector('.tabs').addEventListener('click',function(e){
+  if(!e.target.classList.contains('tab'))return;
+  this.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  e.target.classList.add('active');
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  _(e.target.dataset.tab).classList.add('active');
+});
+</script>
+</body>
+</html>
